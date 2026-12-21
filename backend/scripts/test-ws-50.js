@@ -7,6 +7,30 @@ const OVERALL_TIMEOUT_MS = 45_000;
 const WS_URL =
   process.env.WS_URL || "ws://localhost:4000/ws?matchId=demo&since=0";
 
+const ALLOWED_OTHER_TYPES = new Set([
+  "commentary",
+  "chat",
+  "leaderboard",
+  "ping",
+  "pong",
+  "ack",
+]);
+
+function isValidBallMessage(msg) {
+  return (
+    msg?.type === "ball" &&
+    typeof msg.seq === "number" &&
+    Number.isInteger(msg.seq) &&
+    msg.seq > 0 &&
+    typeof msg.matchId === "string" &&
+    msg.matchId.length > 0 &&
+    msg.ball !== null &&
+    typeof msg.ball === "object" &&
+    msg.scorecard !== null &&
+    typeof msg.scorecard === "object"
+  );
+}
+
 function buildReconnectUrl(baseUrl, sinceSeq) {
   const url = new URL(baseUrl);
   url.searchParams.set("since", String(sinceSeq));
@@ -45,6 +69,7 @@ async function run() {
   const arrivalsBySeq = new Map(); // seq -> Map(clientIdx -> timestampMs)
   let invalidMessages = 0;
   let seqOrderErrors = 0;
+  const otherTypeCounts = new Map();
   let maxSeenSeq = 0;
   let liveBroadcastTargetSeq = null;
   let liveBroadcastWaiter = null;
@@ -99,7 +124,15 @@ async function run() {
             return;
           }
 
-          if (msg?.type !== "ball" || !Number.isInteger(msg?.seq)) {
+          if (ALLOWED_OTHER_TYPES.has(msg?.type)) {
+            otherTypeCounts.set(
+              msg.type,
+              (otherTypeCounts.get(msg.type) ?? 0) + 1
+            );
+            return;
+          }
+
+          if (!isValidBallMessage(msg)) {
             invalidMessages += 1;
             return;
           }
@@ -218,7 +251,15 @@ async function run() {
             return;
           }
 
-          if (msg?.type !== "ball" || !Number.isInteger(msg?.seq)) {
+          if (ALLOWED_OTHER_TYPES.has(msg?.type)) {
+            otherTypeCounts.set(
+              msg.type,
+              (otherTypeCounts.get(msg.type) ?? 0) + 1
+            );
+            return;
+          }
+
+          if (!isValidBallMessage(msg)) {
             replayInvalid += 1;
             return;
           }
@@ -247,10 +288,17 @@ async function run() {
         details: `since=${disconnectSeq} -> received [${replayedSeqs.join(", ")}]`,
       });
 
+      const otherSummary =
+        otherTypeCounts.size > 0
+          ? Array.from(otherTypeCounts.entries())
+              .map(([type, count]) => `${type}=${count}`)
+              .join(", ")
+          : "none";
+
       checks.push({
         name: "Valid JSON & ball message schema",
         pass: invalidMessages === 0 && replayInvalid === 0,
-        details: `invalid=${invalidMessages + replayInvalid}`,
+        details: `invalid=${invalidMessages + replayInvalid} (other: ${otherSummary})`,
       });
 
       checks.push({

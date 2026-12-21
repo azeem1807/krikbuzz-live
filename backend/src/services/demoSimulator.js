@@ -1,4 +1,3 @@
-import { prisma } from "../config/prisma.js";
 import { recordBall } from "./ballService.js";
 
 const DEFAULT_INTERVAL_MS = 3000;
@@ -20,12 +19,13 @@ async function runTick() {
   isTicking = true;
 
   try {
-    const demoMatch = await prisma.match.findUnique({
-      where: { id: "demo" },
-      select: { id: true },
-    });
-
-    if (!demoMatch) {
+    const { ball } = await recordBall("demo");
+    warnedMissingDemo = false;
+    console.log(
+      `[demoSimulator] seq=${ball.seq} ${ball.innings}.${ball.over}.${ball.ballInOver} ${ball.eventText}`
+    );
+  } catch (err) {
+    if (err?.statusCode === 404) {
       if (!warnedMissingDemo) {
         console.warn(
           '[demoSimulator] Match "demo" not found. Run `npm run prisma:seed` in backend/ to start live simulation.'
@@ -34,13 +34,6 @@ async function runTick() {
       }
       return;
     }
-
-    warnedMissingDemo = false;
-    const { ball } = await recordBall("demo");
-    console.log(
-      `[demoSimulator] seq=${ball.seq} ${ball.innings}.${ball.over}.${ball.ballInOver} ${ball.eventText}`
-    );
-  } catch (err) {
     console.error("[demoSimulator] Tick failed:", err.message);
   } finally {
     isTicking = false;

@@ -1,10 +1,28 @@
-import { Prisma } from "@prisma/client";
 import { prisma } from "../config/prisma.js";
 import { emitBallRecorded } from "./ballEvents.js";
 import { computeScorecard, getNextBallPosition } from "./scoringEngine.js";
 
 const WICKET_TYPES = ["Bowled", "Caught", "LBW", "Run Out", "Stumped"];
 const MAX_TX_RETRIES = 3;
+const TX_OPTIONS = {
+  maxWait: 10_000,
+  timeout: 20_000,
+};
+
+/** @type {Map<string, Promise<unknown>>} */
+const matchQueues = new Map();
+
+function enqueueForMatch(matchId, task) {
+  const prev = matchQueues.get(matchId) ?? Promise.resolve();
+  const next = prev.catch(() => {}).then(task);
+  matchQueues.set(matchId, next);
+  next.finally(() => {
+    if (matchQueues.get(matchId) === next) {
+      matchQueues.delete(matchId);
+    }
+  });
+  return next;
+}
 
 function pickRandom(items) {
   return items[Math.floor(Math.random() * items.length)];
@@ -181,14 +199,26 @@ function normalizeCustomBall(match, players, nextPos, customInput) {
   };
 }
 
-export async function recordBall(matchId, customInput = null) {
+async function persistBallWithLock(matchId, customInput) {
+  // Fetch static match metadata and players outside the row-lock transaction to minimize lock duration.
+  const matchMeta = await prisma.match.findUnique({
+    where: { id: matchId },
+    include: { players: true },
+  });
+
+  if (!matchMeta) {
+    const notFound = new Error(`Match "${matchId}" not found`);
+    notFound.statusCode = 404;
+    throw notFound;
+  }
+
   let lastError;
 
   for (let attempt = 1; attempt <= MAX_TX_RETRIES; attempt += 1) {
     try {
-      const result = await prisma.$transaction(
+      const { ball, updatedMatch, existingBalls } = await prisma.$transaction(
         async (tx) => {
-          // Lock the Match row so concurrent calls serialize cleanly and never duplicate seq.
+          // Lock the Match row (ReadCommitted + FOR UPDATE works cleanly on Neon PgBouncer without Serializable 40001 storms).
           const lockedRows = await tx.$queryRaw`
             SELECT id, "lastSeq", "currentInnings"
             FROM "Match"
@@ -202,28 +232,39 @@ export async function recordBall(matchId, customInput = null) {
             throw notFound;
           }
 
-          const match = await tx.match.findUnique({
-            where: { id: matchId },
-            include: { players: true },
-          });
+          const locked = lockedRows[0];
+          const currentLastSeq = Number(locked.lastSeq ?? 0);
+          const currentInnings = Number(locked.currentInnings ?? 1);
 
-          const existingBalls = await tx.ball.findMany({
+          const priorBalls = await tx.ball.findMany({
             where: { matchId },
             orderBy: { seq: "asc" },
+            select: {
+              seq: true,
+              innings: true,
+              over: true,
+              ballInOver: true,
+              isLegal: true,
+              runsBat: true,
+              extras: true,
+              extraType: true,
+              totalRuns: true,
+              isWicket: true,
+              wicketType: true,
+              batterName: true,
+              bowlerName: true,
+            },
           });
 
-          const nextPos = getNextBallPosition(
-            existingBalls,
-            match.currentInnings
-          );
-          const nextSeq = match.lastSeq + 1;
+          const nextPos = getNextBallPosition(priorBalls, currentInnings);
+          const nextSeq = currentLastSeq + 1;
 
           const delivery =
             customInput && Object.keys(customInput).length > 0
-              ? normalizeCustomBall(match, match.players, nextPos, customInput)
-              : generateRandomBall(match, match.players, nextPos);
+              ? normalizeCustomBall(matchMeta, matchMeta.players, nextPos, customInput)
+              : generateRandomBall(matchMeta, matchMeta.players, nextPos);
 
-          const ball = await tx.ball.create({
+          const createdBall = await tx.ball.create({
             data: {
               matchId,
               seq: nextSeq,
@@ -234,7 +275,7 @@ export async function recordBall(matchId, customInput = null) {
             },
           });
 
-          const updatedMatch = await tx.match.update({
+          const matchAfter = await tx.match.update({
             where: { id: matchId },
             data: {
               lastSeq: nextSeq,
@@ -242,24 +283,26 @@ export async function recordBall(matchId, customInput = null) {
             },
           });
 
-          const scorecard = computeScorecard(
-            [...existingBalls, ball],
-            updatedMatch
-          );
-
-          return { ball, match: updatedMatch, scorecard };
+          return {
+            ball: createdBall,
+            updatedMatch: matchAfter,
+            existingBalls: priorBalls,
+          };
         },
-        {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        }
+        TX_OPTIONS
       );
 
-      // Emit only after commit so subscribers never observe rolled-back deliveries.
+      // Compute scorecard and emit event after commit so the DB row lock is released immediately.
+      const scorecard = computeScorecard([...existingBalls, ball], updatedMatch);
+      const result = { ball, match: updatedMatch, scorecard };
       emitBallRecorded(result);
       return result;
     } catch (err) {
       lastError = err;
-      const isRetryable = err?.code === "P2034" || err?.code === "P2002";
+      const isRetryable =
+        err?.code === "P2034" ||
+        err?.code === "P2002" ||
+        err?.code === "P2028";
       if (!isRetryable || attempt === MAX_TX_RETRIES) {
         throw err;
       }
@@ -267,4 +310,8 @@ export async function recordBall(matchId, customInput = null) {
   }
 
   throw lastError;
+}
+
+export function recordBall(matchId, customInput = null) {
+  return enqueueForMatch(matchId, () => persistBallWithLock(matchId, customInput));
 }

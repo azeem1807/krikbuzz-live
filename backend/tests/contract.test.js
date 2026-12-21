@@ -22,8 +22,6 @@ describe("Krikbuzz Live API Contract", () => {
   const uniqueEmail = `contract-fan-${Date.now()}@example.com`;
   let fanToken = null;
   let adminToken = null;
-  let currentInnings = 1;
-  let currentOver = 1;
 
   it("GET /api/health returns ok", async () => {
     const { status, data } = await req("/api/health");
@@ -93,9 +91,6 @@ describe("Krikbuzz Live API Contract", () => {
     assert.ok(adminAttempt.data.ball);
     assert.ok(adminAttempt.data.scorecard);
     assert.equal(adminAttempt.data.ball.runsBat, 4);
-
-    currentInnings = adminAttempt.data.ball.innings;
-    currentOver = adminAttempt.data.ball.over;
   });
 
   it("GET /api/matches returns demo match with computed scorecard", async () => {
@@ -128,20 +123,31 @@ describe("Krikbuzz Live API Contract", () => {
   });
 
   it("POST /api/matches/demo/predictions enforces over lock (409) and duplicate lock (409)", async () => {
+    // Derive current innings/over dynamically from the live scorecard so this test never drifts.
+    const matchesRes = await req("/api/matches");
+    assert.equal(matchesRes.status, 200);
+    const demo = matchesRes.data.matches.find((m) => m.id === "demo");
+    assert.ok(demo?.scorecard);
+
+    const liveInnings = demo.scorecard.currentInnings;
+    const liveOver = Math.floor(demo.scorecard.legalBalls / 6) + 1;
+
     const locked = await req("/api/matches/demo/predictions", {
       method: "POST",
       token: fanToken,
-      body: { innings: currentInnings, over: currentOver, bucket: "0-5" },
+      body: { innings: liveInnings, over: liveOver, bucket: "0-5" },
     });
     assert.equal(locked.status, 409);
 
-    const futureOver = currentOver + 2 <= 20 ? currentOver + 2 : 20;
-    const futureInnings = currentOver + 2 <= 20 ? currentInnings : 2;
+    // Pick a comfortably future unlocked over so background simulator ticks cannot race this assertion.
+    const targetInnings = liveOver >= 19 && liveInnings === 1 ? 2 : liveInnings;
+    const targetOver =
+      liveOver >= 19 && liveInnings === 1 ? 1 : liveOver + 2;
 
     const first = await req("/api/matches/demo/predictions", {
       method: "POST",
       token: fanToken,
-      body: { innings: futureInnings, over: futureOver, bucket: "6-10" },
+      body: { innings: targetInnings, over: targetOver, bucket: "6-10" },
     });
     assert.equal(first.status, 201);
     assert.ok(first.data.prediction);
@@ -149,7 +155,7 @@ describe("Krikbuzz Live API Contract", () => {
     const dup = await req("/api/matches/demo/predictions", {
       method: "POST",
       token: fanToken,
-      body: { innings: futureInnings, over: futureOver, bucket: "11+" },
+      body: { innings: targetInnings, over: targetOver, bucket: "11+" },
     });
     assert.equal(dup.status, 409);
   });
