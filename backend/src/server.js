@@ -1,4 +1,5 @@
 import "dotenv/config";
+import http from "node:http";
 import express from "express";
 import cors from "cors";
 import { ZodError } from "zod";
@@ -10,6 +11,7 @@ import {
   startDemoSimulator,
   stopDemoSimulator,
 } from "./services/demoSimulator.js";
+import { closeWebSocketHub, initWebSocketHub } from "./ws/wsHub.js";
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -62,7 +64,10 @@ app.use((err, _req, res, _next) => {
   });
 });
 
-const server = app.listen(PORT, () => {
+const server = http.createServer(app);
+initWebSocketHub(server);
+
+server.listen(PORT, () => {
   console.log(`Krikbuzz Live backend listening on http://localhost:${PORT}`);
   startDemoSimulator();
 });
@@ -70,6 +75,7 @@ const server = app.listen(PORT, () => {
 async function shutdown(signal) {
   console.log(`Received ${signal}, shutting down...`);
   stopDemoSimulator();
+  closeWebSocketHub();
   server.close(async () => {
     await prisma.$disconnect();
     process.exit(0);
