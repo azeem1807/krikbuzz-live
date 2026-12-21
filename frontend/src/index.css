@@ -1,0 +1,22 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body {
+    background-color: #07090f;
+    color: #f1f5f9;
+    font-family: "Space Grotesk", system-ui, sans-serif;
+  }
+
+  code,
+  .font-mono {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+  }
+}
+
+.card-surface {
+  background-color: #0f1420;
+  border: 1px solid rgba(148, 163, 184, 0.12);
+}
