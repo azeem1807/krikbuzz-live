@@ -63,11 +63,14 @@ app.use((err, _req, res, _next) => {
 
   const statusCode = err?.statusCode || err?.status || 500;
   if (statusCode >= 500) {
-    console.error("[server]", err);
+    console.error("[server]", err?.isTransientDb ? err.message : err);
   }
 
   return res.status(statusCode).json({
-    error: statusCode >= 500 ? "Internal server error" : err.message,
+    error:
+      statusCode >= 500 && !err?.isTransientDb
+        ? "Internal server error"
+        : err.message,
   });
 });
 
@@ -93,3 +96,9 @@ async function shutdown(signal) {
 
 process.on("SIGINT", () => void shutdown("SIGINT"));
 process.on("SIGTERM", () => void shutdown("SIGTERM"));
+process.on("unhandledRejection", (reason) => {
+  console.error(
+    "[server] Unhandled rejection:",
+    reason?.message || reason
+  );
+});

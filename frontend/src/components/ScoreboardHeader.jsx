@@ -1,25 +1,35 @@
-import { Radio, RefreshCw, ShieldCheck, User, WifiOff, Zap } from "lucide-react";
+import {
+  ArrowLeft,
+  Moon,
+  RefreshCw,
+  ShieldCheck,
+  Sun,
+  User,
+  WifiOff,
+  Zap,
+} from "lucide-react";
+import TeamLogo from "./TeamLogo.jsx";
 
 const STATUS_META = {
   live: {
-    label: "LIVE",
-    dot: "bg-emerald-accent animate-pulse",
-    pill: "bg-emerald-accent/15 text-emerald-300 ring-emerald-accent/30",
+    label: "Live",
+    dot: "bg-crimson animate-pulse",
+    text: "text-crimson",
   },
   connecting: {
-    label: "CONNECTING",
-    dot: "bg-amber-400 animate-pulse",
-    pill: "bg-amber-500/15 text-amber-300 ring-amber-500/30",
+    label: "Syncing",
+    dot: "bg-amber-flood animate-pulse",
+    text: "text-amber-flood",
   },
   reconnecting: {
-    label: "RECONNECTING",
-    dot: "bg-amber-400 animate-ping",
-    pill: "bg-amber-500/15 text-amber-300 ring-amber-500/30",
+    label: "Reconnecting",
+    dot: "bg-amber-flood animate-pulse",
+    text: "text-amber-flood",
   },
   offline: {
-    label: "OFFLINE",
-    dot: "bg-rose-400",
-    pill: "bg-rose-500/15 text-rose-300 ring-rose-500/30",
+    label: "Offline",
+    dot: "bg-bone/40",
+    text: "text-bone/60",
   },
 };
 
@@ -27,6 +37,7 @@ export default function ScoreboardHeader({
   matches,
   selectedMatchId,
   onSelectMatch,
+  onBackToHub,
   activeMatch,
   scorecard,
   wsStatus,
@@ -36,6 +47,8 @@ export default function ScoreboardHeader({
   onOpenAuth,
   onSimulateBall,
   simulating,
+  theme,
+  onToggleTheme,
 }) {
   const statusInfo = STATUS_META[wsStatus] ?? STATUS_META.connecting;
   const battingTeam =
@@ -44,152 +57,198 @@ export default function ScoreboardHeader({
     scorecard?.currentInnings === 2 ? activeMatch?.teamA : activeMatch?.teamB;
 
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-800/80 bg-obsidian/95 backdrop-blur">
-      <div className="mx-auto max-w-7xl px-4 py-3 sm:px-6">
-        {/* Top bar */}
-        <div className="flex flex-wrap items-center justify-between gap-3">
+    <header className="border-b border-hairline bg-carbon">
+      <div className="mx-auto max-w-7xl px-4 py-2.5 sm:px-6">
+        {/* Top broadcast rail */}
+        <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-accent/15 text-emerald-accent ring-1 ring-emerald-accent/30">
-              <Radio className="h-4 w-4" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-base font-bold tracking-tight text-white sm:text-lg">
-                  Krikbuzz Live
-                </h1>
-                <span
-                  className={`inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold ring-1 ${statusInfo.pill}`}
-                >
-                  <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} />
-                  {statusInfo.label}
-                </span>
-              </div>
-              <p className="hidden text-xs text-slate-400 sm:block">
-                {activeMatch?.title ?? "Live Cricket Match Centre"}
-              </p>
-            </div>
+            <button
+              type="button"
+              onClick={onBackToHub}
+              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-bone/75 transition hover:text-bone focus:outline-none focus:ring-2 focus:ring-crimson"
+            >
+              <ArrowLeft className="h-3.5 w-3.5" />
+              <span>Matches</span>
+            </button>
+
+            <span className="h-4 w-px bg-hairline" aria-hidden="true" />
+
+            <span className="hidden font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-bone sm:inline">
+              Kr
+              <span className="relative inline-block">
+                ı
+                <span className="absolute left-1/2 top-[1px] h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-crimson" />
+              </span>
+              kkbuzz
+            </span>
+
+            <span
+              className={`inline-flex items-center gap-1.5 font-mono text-[10px] font-bold uppercase tracking-[0.14em] ${statusInfo.text}`}
+            >
+              <span className={`h-1.5 w-1.5 rounded-full ${statusInfo.dot}`} />
+              {statusInfo.label}
+            </span>
           </div>
 
           <div className="flex items-center gap-2">
-            <label htmlFor="match-selector" className="sr-only">
-              Select match
-            </label>
-            <select
-              id="match-selector"
-              value={selectedMatchId}
-              onChange={(e) => onSelectMatch(e.target.value)}
-              className="rounded-xl border border-slate-700/80 bg-surface px-3 py-1.5 font-mono text-xs text-slate-200 focus:border-emerald-accent focus:outline-none focus:ring-1 focus:ring-emerald-accent"
+            {matches.length > 1 && (
+              <>
+                <label htmlFor="match-selector" className="sr-only">
+                  Switch match
+                </label>
+                <select
+                  id="match-selector"
+                  value={selectedMatchId}
+                  onChange={(e) => onSelectMatch(e.target.value)}
+                  className="kb-input px-2.5 py-1.5 font-mono text-[11px] focus:border-bone/50 focus:outline-none"
+                >
+                  {matches.map((m) => (
+                    <option key={m.id} value={m.id}>
+                      {m.teamA} vs {m.teamB} ({m.format})
+                    </option>
+                  ))}
+                </select>
+              </>
+            )}
+
+            <button
+              type="button"
+              onClick={onToggleTheme}
+              aria-label={
+                theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+              }
+              title={
+                theme === "dark" ? "Switch to light mode" : "Switch to dark mode"
+              }
+              className="border border-hairline bg-slate-rail p-1.5 text-bone transition hover:border-bone/50 focus:outline-none focus:ring-2 focus:ring-crimson"
             >
-              {(matches.length > 0
-                ? matches
-                : [{ id: selectedMatchId, teamA: "IND", teamB: "AUS", format: "T20" }]
-              ).map((m) => (
-                <option key={m.id} value={m.id}>
-                  {m.id} · {m.teamA} vs {m.teamB} ({m.format})
-                </option>
-              ))}
-            </select>
+              {theme === "dark" ? (
+                <Sun className="h-3.5 w-3.5" />
+              ) : (
+                <Moon className="h-3.5 w-3.5" />
+              )}
+            </button>
 
             {user?.role === "admin" && (
               <button
                 type="button"
                 onClick={onSimulateBall}
                 disabled={simulating}
-                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-accent px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-110 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-indigo-accent"
+                className="kb-amber-solid inline-flex items-center gap-1.5 border px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider transition hover:brightness-95 disabled:opacity-60 focus:outline-none focus:ring-2 focus:ring-amber-flood"
               >
                 {simulating ? (
                   <RefreshCw className="h-3.5 w-3.5 animate-spin" />
                 ) : (
                   <Zap className="h-3.5 w-3.5" />
                 )}
-                <span className="hidden sm:inline">Simulate Ball</span>
-                <span className="sm:hidden">Sim</span>
+                <span className="hidden sm:inline">Simulate</span>
               </button>
             )}
 
             <button
               type="button"
               onClick={onOpenAuth}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700/80 bg-surface px-3 py-1.5 text-xs font-medium text-slate-200 transition hover:border-slate-500 focus:outline-none focus:ring-2 focus:ring-emerald-accent"
+              className="inline-flex items-center gap-1.5 border border-hairline bg-slate-rail px-2.5 py-1.5 font-mono text-[11px] font-semibold uppercase tracking-wider text-bone transition hover:border-bone/50 focus:outline-none focus:ring-2 focus:ring-crimson"
             >
               {user?.role === "admin" ? (
-                <ShieldCheck className="h-3.5 w-3.5 text-indigo-300" />
+                <ShieldCheck className="h-3.5 w-3.5 text-amber-flood" />
               ) : (
-                <User className="h-3.5 w-3.5 text-emerald-accent" />
+                <User className="h-3.5 w-3.5" />
               )}
-              <span className="max-w-[90px] truncate">
+              <span className="max-w-[92px] truncate">
                 {user ? user.name : "Sign in"}
               </span>
             </button>
           </div>
         </div>
 
-        {/* Offline cached banner */}
+        {/* Offline cached notice */}
         {isOfflineCached && (
           <div
             role="status"
-            className="mt-2.5 flex items-center gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-1.5 text-xs text-amber-200"
+            className="mt-2 flex items-center gap-2 border-l-4 border-amber-flood bg-slate-rail px-3 py-1.5 text-xs font-medium text-bone"
           >
-            <WifiOff className="h-3.5 w-3.5 shrink-0" />
+            <WifiOff className="h-3.5 w-3.5 shrink-0 text-amber-flood" />
             <span>
-              Viewing offline cached scorecard
+              Cached scorecard
               {cachedAt
-                ? ` from ${new Date(cachedAt).toLocaleTimeString([], {
+                ? ` · saved ${new Date(cachedAt).toLocaleTimeString([], {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}`
                 : ""}
-              . Will auto-sync when reconnected.
+              . Syncing resumes automatically online.
             </span>
           </div>
         )}
 
-        {/* Scorecard hero strip */}
-        <div className="card-surface mt-3 flex flex-wrap items-center justify-between gap-4 rounded-2xl px-4 py-3 sm:px-5">
-          <div className="flex items-baseline gap-3">
-            <span className="rounded-lg bg-emerald-accent/15 px-2 py-0.5 font-mono text-xs font-bold text-emerald-accent ring-1 ring-emerald-accent/30">
-              {battingTeam || "IND"}
-            </span>
-            <span className="font-mono text-2xl font-bold tracking-tight text-white sm:text-3xl">
-              {scorecard?.runs ?? 0}/{scorecard?.wickets ?? 0}
-            </span>
-            <span className="font-mono text-sm text-slate-400">
-              ({scorecard?.oversText ?? "0.0"} ov)
-            </span>
+        {/* Broadcast scoreboard strip flanked by team crests */}
+        <div className="kb-sheet mt-2.5 flex flex-wrap items-center justify-between gap-4 px-4 py-2.5 sm:px-5">
+          <div className="flex items-center gap-3">
+            <TeamLogo
+              code={battingTeam || "IND"}
+              name={battingTeam || "IND"}
+              size="lg"
+            />
+            <div>
+              <div className="flex items-baseline gap-2.5">
+                <span className="font-display text-2xl font-extrabold uppercase leading-none tracking-tight text-[#111418]">
+                  {battingTeam || "IND"}
+                </span>
+                <span className="font-mono text-2xl font-bold leading-none tabular-nums text-[#111418] sm:text-3xl">
+                  {scorecard?.runs ?? 0}/{scorecard?.wickets ?? 0}
+                </span>
+                <span className="kb-sheet-muted font-mono text-xs tabular-nums sm:text-sm">
+                  ({scorecard?.oversText ?? "0.0"})
+                </span>
+              </div>
+              <div className="mt-1 flex items-center gap-1.5 text-[11px] text-[#4B5563]">
+                <span className="font-mono uppercase tracking-wider">vs</span>
+                <TeamLogo
+                  code={bowlingTeam || "AUS"}
+                  name={bowlingTeam || "AUS"}
+                  size="sm"
+                />
+                <span className="font-medium text-[#111418]">
+                  {bowlingTeam || "AUS"}
+                </span>
+                <span className="font-mono text-[10px] text-[#6B7280]">
+                  · {activeMatch?.format ?? "T20"}
+                </span>
+              </div>
+            </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-4 text-xs">
+          <div className="flex flex-wrap items-center gap-5 font-mono text-xs tabular-nums">
             <div>
-              <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                Innings
+              <span className="kb-sheet-muted block text-[9px] uppercase tracking-[0.16em]">
+                Inn
               </span>
-              <span className="font-mono font-semibold text-slate-200">
-                {scorecard?.currentInnings ?? 1} · vs {bowlingTeam || "AUS"}
+              <span className="font-bold text-[#111418]">
+                {scorecard?.currentInnings ?? 1}
               </span>
             </div>
             <div>
-              <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                Run Rate
+              <span className="kb-sheet-muted block text-[9px] uppercase tracking-[0.16em]">
+                RR
               </span>
-              <span className="font-mono font-semibold text-emerald-accent">
+              <span className="font-bold text-[#B42318]">
                 {Number(scorecard?.runRate ?? 0).toFixed(2)}
               </span>
             </div>
             {scorecard?.target ? (
               <div>
-                <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
+                <span className="kb-sheet-muted block text-[9px] uppercase tracking-[0.16em]">
                   Target
                 </span>
-                <span className="font-mono font-semibold text-indigo-300">
-                  {scorecard.target}
-                </span>
+                <span className="font-bold text-[#111418]">{scorecard.target}</span>
               </div>
             ) : null}
             <div className="hidden sm:block">
-              <span className="block font-mono text-[10px] uppercase tracking-wider text-slate-500">
-                Last Seq
+              <span className="kb-sheet-muted block text-[9px] uppercase tracking-[0.16em]">
+                Seq
               </span>
-              <span className="font-mono font-semibold text-slate-300">
+              <span className="kb-sheet-muted font-semibold">
                 #{scorecard?.lastSeq ?? 0}
               </span>
             </div>

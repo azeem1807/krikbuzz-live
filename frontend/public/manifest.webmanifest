@@ -1,11 +1,11 @@
 {
-  "name": "Krikbuzz Live",
-  "short_name": "Krikbuzz",
-  "description": "Real-time cricket match centre with live ball-by-ball updates, predictions, fan chat, and grounded AI Q&A.",
+  "name": "Krikkbuzz",
+  "short_name": "Krikkbuzz",
+  "description": "Live cricket match centre, ball-by-ball desk notes, over predictions, fan wire, and grounded match stats Q&A.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#07090F",
-  "theme_color": "#07090F",
+  "background_color": "#0C0F12",
+  "theme_color": "#0C0F12",
   "orientation": "portrait-primary",
   "icons": [
     {

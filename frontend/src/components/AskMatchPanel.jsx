@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Bot, Mic, MicOff, Send, Volume2, VolumeX } from "lucide-react";
+import { Mic, MicOff, Send, Volume2, VolumeX } from "lucide-react";
 import { api } from "../lib/api.js";
 
 const SAMPLE_QUESTIONS = [
@@ -68,7 +68,7 @@ export default function AskMatchPanel({ matchId }) {
 
     if (!speechSupported) {
       setVoiceError(
-        "Voice input is not supported in this browser. Try Chrome or Edge, or type your question."
+        "Voice input is unavailable in this browser. Try Chrome or Edge, or type your question."
       );
       return;
     }
@@ -103,21 +103,19 @@ export default function AskMatchPanel({ matchId }) {
       recognition.start();
     } catch (err) {
       setListening(false);
-      setVoiceError(err.message || "Failed to start voice recognition");
+      setVoiceError(err.message || "Failed to start voice input");
     }
   };
 
   return (
-    <section
-      aria-label="Ask the Match AI Q&A"
-      className="card-surface flex flex-col gap-3 rounded-2xl p-4 sm:p-5"
-    >
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <Bot className="h-4 w-4 text-indigo-accent" />
-          <h2 className="text-sm font-semibold text-white">Ask the Match</h2>
-          <span className="rounded-full bg-indigo-accent/15 px-2 py-0.5 font-mono text-[9px] uppercase tracking-wider text-indigo-300 ring-1 ring-indigo-accent/30">
-            Grounded AI
+    <section aria-label="Ask the Match Desk">
+      <div className="flex items-center justify-between gap-2 border-b border-hairline pb-2.5">
+        <div className="flex items-baseline gap-2.5">
+          <h2 className="font-display text-xl font-bold uppercase tracking-wide text-bone">
+            Ask
+          </h2>
+          <span className="font-mono text-[10px] uppercase tracking-[0.14em] text-bone/50">
+            Stored Stats Only
           </span>
         </div>
 
@@ -130,10 +128,10 @@ export default function AskMatchPanel({ matchId }) {
               if (!next) window.speechSynthesis.cancel();
             }}
             aria-pressed={readAloud}
-            className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 font-mono text-[10px] transition ${
+            className={`inline-flex items-center gap-1 border px-2 py-1 font-mono text-[10px] font-semibold uppercase tracking-wider transition ${
               readAloud
-                ? "border-emerald-accent/40 bg-emerald-accent/15 text-emerald-300"
-                : "border-slate-700/80 bg-obsidian text-slate-400 hover:text-slate-200"
+                ? "kb-amber-solid"
+                : "border-hairline bg-slate-rail text-bone/75 hover:border-bone/50 hover:text-bone"
             }`}
           >
             {readAloud ? <Volume2 className="h-3 w-3" /> : <VolumeX className="h-3 w-3" />}
@@ -142,15 +140,15 @@ export default function AskMatchPanel({ matchId }) {
         )}
       </div>
 
-      {/* Quick sample chips */}
-      <div className="flex flex-wrap gap-1.5">
+      {/* Quick sample prompts */}
+      <div className="mt-3 flex flex-wrap gap-1.5">
         {SAMPLE_QUESTIONS.map((sample) => (
           <button
             key={sample}
             type="button"
             disabled={asking}
             onClick={() => void ask(sample)}
-            className="rounded-full border border-slate-700/80 bg-obsidian/70 px-2.5 py-1 text-[11px] text-slate-300 transition hover:border-indigo-accent/60 hover:text-white disabled:opacity-50"
+            className="border border-hairline bg-slate-rail px-2.5 py-1 text-[11px] text-bone/85 transition hover:border-bone/50 hover:text-bone disabled:opacity-50"
           >
             {sample}
           </button>
@@ -162,28 +160,28 @@ export default function AskMatchPanel({ matchId }) {
           e.preventDefault();
           void ask(question);
         }}
-        className="flex gap-2"
+        className="mt-3 flex gap-2"
       >
         <input
           type="text"
           value={question}
           onChange={(e) => setQuestion(e.target.value)}
           maxLength={500}
-          placeholder="Ask strictly from live match stats..."
+          placeholder="Ask about scores, wickets, run rate..."
           aria-label="Ask a question about the match"
-          className="flex-1 rounded-xl border border-slate-700/80 bg-obsidian px-3 py-2 text-xs text-white placeholder-slate-500 focus:border-indigo-accent focus:outline-none focus:ring-1 focus:ring-indigo-accent"
+          className="kb-input flex-1 px-3 py-2 text-xs focus:border-bone/60 focus:outline-none"
         />
         <button
           type="button"
           onClick={handleToggleVoice}
           aria-label={listening ? "Stop voice question" : "Ask with voice"}
-          title={speechSupported ? "Voice Ask the Match" : "Voice not supported"}
-          className={`inline-flex shrink-0 items-center justify-center rounded-xl border px-3 py-2 transition focus:outline-none focus:ring-2 focus:ring-indigo-accent ${
+          title={speechSupported ? "Voice question" : "Voice not supported"}
+          className={`inline-flex shrink-0 items-center justify-center border px-3 py-2 transition focus:outline-none focus:ring-2 focus:ring-crimson ${
             listening
-              ? "animate-pulse border-rose-500/60 bg-rose-500/20 text-rose-300"
+              ? "kb-crimson-solid animate-pulse"
               : speechSupported
-                ? "border-slate-700/80 bg-obsidian text-slate-200 hover:border-indigo-accent/60"
-                : "border-slate-800 bg-obsidian/50 text-slate-500"
+                ? "border-hairline bg-slate-rail text-bone hover:border-bone/50"
+                : "border-hairline bg-carbon text-bone/40"
           }`}
         >
           {listening ? <MicOff className="h-4 w-4" /> : <Mic className="h-4 w-4" />}
@@ -192,42 +190,39 @@ export default function AskMatchPanel({ matchId }) {
           type="submit"
           disabled={asking || !question.trim()}
           aria-label="Submit match question"
-          className="inline-flex shrink-0 items-center justify-center rounded-xl bg-indigo-accent px-3.5 py-2 text-white transition hover:brightness-110 disabled:cursor-not-allowed disabled:opacity-50 focus:outline-none focus:ring-2 focus:ring-indigo-accent"
+          className="inline-flex shrink-0 items-center justify-center border border-bone bg-bone px-3.5 py-2 text-ink transition hover:border-crimson hover:bg-crimson hover:text-white disabled:cursor-not-allowed disabled:opacity-45 focus:outline-none focus:ring-2 focus:ring-crimson"
         >
           <Send className="h-4 w-4" />
         </button>
       </form>
 
       {voiceError && (
-        <p role="status" className="text-[11px] text-amber-300">
+        <p role="status" className="mt-2 text-[11px] font-medium text-amber-flood">
           {voiceError}
         </p>
       )}
       {error && (
-        <p role="alert" className="text-xs text-rose-300">
+        <p role="alert" className="mt-2 text-xs font-medium text-crimson">
           {error}
         </p>
       )}
 
       {asking && (
-        <div className="animate-pulse rounded-xl border border-indigo-accent/30 bg-indigo-accent/10 px-3 py-2.5 text-xs text-indigo-200">
-          Checking live match stats snapshot...
-        </div>
+        <p className="mt-3 font-mono text-[11px] uppercase tracking-wider text-bone/55">
+          Checking match record...
+        </p>
       )}
 
-      <div className="subtle-scroll max-h-60 space-y-2.5 overflow-y-auto pr-1">
+      <div className="subtle-scroll mt-3 max-h-60 divide-y divide-hairline overflow-y-auto pr-1">
         {history.length === 0 && !asking ? (
-          <p className="rounded-xl border border-dashed border-slate-800 bg-obsidian/40 px-3 py-5 text-center text-xs text-slate-500">
-            Ask anything about the live scorecard — out-of-scope questions are politely refused.
+          <p className="py-6 text-center text-xs text-bone/50">
+            Answers strictly cite the live scorecard. Out-of-scope questions are refused.
           </p>
         ) : (
           history.map((item) => (
-            <div
-              key={item.id}
-              className="rounded-xl border border-slate-800/80 bg-obsidian/60 p-3 text-xs"
-            >
-              <p className="font-medium text-indigo-300">Q: {item.question}</p>
-              <p className="mt-1.5 leading-relaxed text-slate-200">{item.answer}</p>
+            <div key={item.id} className="py-3 text-xs">
+              <p className="font-semibold text-amber-flood">{item.question}</p>
+              <p className="mt-1 leading-relaxed text-bone/85">{item.answer}</p>
             </div>
           ))
         )}

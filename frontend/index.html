@@ -1,24 +1,32 @@
 <!doctype html>
-<html lang="en" class="dark">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#07090F" />
+    <meta name="theme-color" content="#0C0F12" />
     <meta
       name="description"
-      content="Real-time cricket match centre with live ball-by-ball updates, predictions, fan chat, and grounded AI Q&A."
+      content="Krikkbuzz — Live cricket match centre, ball-by-ball desk notes, over predictions, fan wire, and grounded match stats Q&A."
     />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/svg+xml" href="/icon.svg" />
-    <title>Krikbuzz Live — Live Cricket Match Centre</title>
+    <title>Krikkbuzz — Live Cricket Match Centre</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700;800&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
+    <script>
+      try {
+        var t = localStorage.getItem("krikbuzz_theme");
+        var theme = t === "light" || t === "dark" ? t : "dark";
+        document.documentElement.setAttribute("data-theme", theme);
+        document.documentElement.style.colorScheme = theme;
+      } catch (e) {}
+    </script>
   </head>
-  <body class="bg-obsidian text-slate-100 antialiased">
+  <body class="bg-carbon text-bone antialiased selection:bg-crimson selection:text-white">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

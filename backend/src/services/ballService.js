@@ -9,6 +9,38 @@ const TX_OPTIONS = {
   timeout: 20_000,
 };
 
+const TRANSIENT_DB_CODES = new Set([
+  "P1001", // Can't reach database server
+  "P1002", // Database server timed out
+  "P1008", // Operations timed out
+  "P1017", // Server has closed the connection
+  "P2024", // Timed out fetching a connection from the pool
+]);
+
+export function isTransientDbError(err) {
+  return (
+    err?.name === "PrismaClientInitializationError" ||
+    TRANSIENT_DB_CODES.has(err?.code) ||
+    TRANSIENT_DB_CODES.has(err?.errorCode) ||
+    Boolean(err?.isTransientDb)
+  );
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function toControlledDbError(err) {
+  const code = err?.code || err?.errorCode || err?.name || "DB_UNAVAILABLE";
+  const controlled = new Error(
+    `Database temporarily unreachable (${code}); please retry shortly`
+  );
+  controlled.statusCode = 503;
+  controlled.isTransientDb = true;
+  controlled.code = code;
+  return controlled;
+}
+
 /** @type {Map<string, Promise<unknown>>} */
 const matchQueues = new Map();
 
@@ -16,7 +48,7 @@ function enqueueForMatch(matchId, task) {
   const prev = matchQueues.get(matchId) ?? Promise.resolve();
   const next = prev.catch(() => {}).then(task);
   matchQueues.set(matchId, next);
-  next.finally(() => {
+  next.catch(() => {}).finally(() => {
     if (matchQueues.get(matchId) === next) {
       matchQueues.delete(matchId);
     }
@@ -200,22 +232,22 @@ function normalizeCustomBall(match, players, nextPos, customInput) {
 }
 
 async function persistBallWithLock(matchId, customInput) {
-  // Fetch static match metadata and players outside the row-lock transaction to minimize lock duration.
-  const matchMeta = await prisma.match.findUnique({
-    where: { id: matchId },
-    include: { players: true },
-  });
-
-  if (!matchMeta) {
-    const notFound = new Error(`Match "${matchId}" not found`);
-    notFound.statusCode = 404;
-    throw notFound;
-  }
-
   let lastError;
 
   for (let attempt = 1; attempt <= MAX_TX_RETRIES; attempt += 1) {
     try {
+      // Fetch static match metadata and players outside the row-lock transaction to minimize lock duration.
+      const matchMeta = await prisma.match.findUnique({
+        where: { id: matchId },
+        include: { players: true },
+      });
+
+      if (!matchMeta) {
+        const notFound = new Error(`Match "${matchId}" not found`);
+        notFound.statusCode = 404;
+        throw notFound;
+      }
+
       const { ball, updatedMatch, existingBalls } = await prisma.$transaction(
         async (tx) => {
           // Lock the Match row (ReadCommitted + FOR UPDATE works cleanly on Neon PgBouncer without Serializable 40001 storms).
@@ -298,18 +330,32 @@ async function persistBallWithLock(matchId, customInput) {
       emitBallRecorded(result);
       return result;
     } catch (err) {
+      if (err?.statusCode === 404) {
+        throw err;
+      }
+
       lastError = err;
+      const transientDb = isTransientDbError(err);
       const isRetryable =
+        transientDb ||
         err?.code === "P2034" ||
         err?.code === "P2002" ||
         err?.code === "P2028";
-      if (!isRetryable || attempt === MAX_TX_RETRIES) {
-        throw err;
+
+      if (isRetryable && attempt < MAX_TX_RETRIES) {
+        await sleep(transientDb ? 400 * attempt : 150 * attempt);
+        continue;
       }
+
+      if (transientDb) {
+        throw toControlledDbError(err);
+      }
+
+      throw err;
     }
   }
 
-  throw lastError;
+  throw isTransientDbError(lastError) ? toControlledDbError(lastError) : lastError;
 }
 
 export function recordBall(matchId, customInput = null) {
