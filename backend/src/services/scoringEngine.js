@@ -5,7 +5,7 @@ function formatOvers(legalBalls) {
   return `${Math.floor(legalBalls / 6)}.${legalBalls % 6}`;
 }
 
-function getCurrentCycleBalls(balls) {
+export function getCurrentCycleBalls(balls) {
   if (!Array.isArray(balls) || balls.length === 0) {
     return { cycleBalls: [], cycleCount: 1 };
   }
